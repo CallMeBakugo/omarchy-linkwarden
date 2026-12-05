@@ -4,9 +4,11 @@ Save a link to Linkwarden without leaving your current workspace. Click the chai
 
 The widget is for people who want a quick capture inbox on their desktop without installing a browser extension. It works with self-hosted Linkwarden and Linkwarden Cloud.
 
+![Linkwarden’s save-link panel in Omarchy](preview.png)
+
 ## Install
 
-Requires Omarchy's Quickshell-based desktop (tested on Omarchy 4.5.0), Python 3, `secret-tool` from `libsecret`, and a desktop keyring that provides Secret Service. The laptop needs HTTPS access to your Linkwarden instance.
+Requires Omarchy's Quickshell-based desktop (tested on Omarchy 4.5 and 4.6), Python 3, `secret-tool` from `libsecret`, and a desktop keyring that provides Secret Service. The laptop needs HTTPS access to your Linkwarden instance.
 
 ```sh
 omarchy plugin add https://github.com/CallMeBakugo/omarchy-linkwarden.git --enable

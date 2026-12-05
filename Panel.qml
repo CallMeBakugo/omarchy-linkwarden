@@ -77,6 +77,8 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
+    fixedWidth: vertical ? -1 : Style.bar.iconSlot
+    fixedHeight: vertical ? Style.bar.iconSlot : -1
     text: "\uf0c1"
     tooltipText: strings.t("tooltip")
     onPressed: function(mouseButton) {

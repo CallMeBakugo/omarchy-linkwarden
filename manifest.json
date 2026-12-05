@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bakugo.linkwarden",
   "name": "Linkwarden",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Save a pasted URL to Linkwarden’s Unorganized collection.",
   "kinds": [
     "bar-widget"
