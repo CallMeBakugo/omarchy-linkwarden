@@ -1,5 +1,6 @@
 import io
 import json
+import time
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -34,6 +35,21 @@ class LinkwardenTest(unittest.TestCase):
             json.loads(keyring.call_args.kwargs["secret"]),
             {"server": "https://example.org", "token": "test-token"},
         )
+
+    @patch("linkwarden.SAVE_DEADLINE", 0.05)
+    @patch("linkwarden.keyring")
+    @patch("linkwarden.build_opener")
+    def test_deadline_releases_worker_with_unconfirmed_save(self, opener, keyring):
+        keyring.return_value = subprocess.CompletedProcess(
+            [], 0, '{"server":"https://example.org","token":"test-token"}', ""
+        )
+        response = opener.return_value.open.return_value.__enter__.return_value
+        response.read.side_effect = lambda size: time.sleep(2)
+        started = time.monotonic()
+        self.assertEqual(linkwarden.save_link("https://example.com"), "unconfirmed")
+        self.assertLess(time.monotonic() - started, 1)
+        self.assertEqual(linkwarden.save_link("invalid"), "invalidUrl")
+        self.assertEqual(opener.return_value.open.call_count, 1)
 
     @patch("linkwarden.keyring")
     @patch("linkwarden.build_opener")

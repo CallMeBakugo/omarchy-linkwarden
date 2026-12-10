@@ -1,5 +1,6 @@
 import json
 import re
+import signal
 import subprocess
 import sys
 from http.client import HTTPException
@@ -86,7 +87,31 @@ def valid_url(value):
     )
 
 
+SAVE_DEADLINE = 45
+
+
+class SaveDeadlineExpired(Exception):
+    pass
+
+
 def save_link(url):
+    # The widget runs each save in its own Linux helper process. The timer
+    # covers the keyring, DNS, TLS, and all reads, including a trickling body.
+    def expired(*_):
+        raise SaveDeadlineExpired
+
+    previous = signal.signal(signal.SIGALRM, expired)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, SAVE_DEADLINE)
+        return _save_link(url)
+    except SaveDeadlineExpired:
+        return "unconfirmed"
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def _save_link(url):
     if not valid_url(url):
         return "invalidUrl"
     try:
