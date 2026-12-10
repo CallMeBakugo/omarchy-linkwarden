@@ -1,5 +1,7 @@
 import io
 import json
+from pathlib import Path
+import tempfile
 import time
 import subprocess
 import unittest
@@ -36,20 +38,25 @@ class LinkwardenTest(unittest.TestCase):
             {"server": "https://example.org", "token": "test-token"},
         )
 
-    @patch("linkwarden.SAVE_DEADLINE", 0.05)
-    @patch("linkwarden.keyring")
-    @patch("linkwarden.build_opener")
-    def test_deadline_releases_worker_with_unconfirmed_save(self, opener, keyring):
-        keyring.return_value = subprocess.CompletedProcess(
-            [], 0, '{"server":"https://example.org","token":"test-token"}', ""
-        )
-        response = opener.return_value.open.return_value.__enter__.return_value
-        response.read.side_effect = lambda size: time.sleep(2)
-        started = time.monotonic()
-        self.assertEqual(linkwarden.save_link("https://example.com"), "unconfirmed")
-        self.assertLess(time.monotonic() - started, 1)
-        self.assertEqual(linkwarden.save_link("invalid"), "invalidUrl")
-        self.assertEqual(opener.return_value.open.call_count, 1)
+    @patch("linkwarden.SAVE_DEADLINE", 0.2)
+    def test_external_deadline_stops_worker_blocked_in_native_code(self):
+        with tempfile.TemporaryDirectory() as directory:
+            worker = Path(directory) / "worker.py"
+            issued = worker.with_suffix(".requests")
+            worker.write_text(
+                "import ctypes, pathlib, sys\n"
+                "assert sys.argv[1] == 'post-link'\n"
+                "with pathlib.Path(__file__).with_suffix('.requests').open('a') as output:\n"
+                "    output.write(sys.stdin.readline())\n"
+                "ctypes.PyDLL(None).sleep(5)\n"
+            )
+            with patch.object(linkwarden, "__file__", str(worker)):
+                started = time.monotonic()
+                self.assertEqual(linkwarden.save_link("https://example.com"), "unconfirmed")
+                self.assertLess(time.monotonic() - started, 2)
+                self.assertEqual(issued.read_text().splitlines(), ["https://example.com"])
+                worker.write_text("print('saved')\n")
+                self.assertEqual(linkwarden.save_link("https://example.com"), "saved")
 
     @patch("linkwarden.keyring")
     @patch("linkwarden.build_opener")
@@ -62,7 +69,7 @@ class LinkwardenTest(unittest.TestCase):
             b'{"response":{"id":42,"collection":{"name":"Unorganized"}}}'
         )
         url = "https://example.com/?x=1&y=2"
-        self.assertEqual(linkwarden.save_link(url), "saved")
+        self.assertEqual(linkwarden._save_link(url), "saved")
         request = send.call_args.args[0]
         self.assertEqual(request.full_url, "https://example.org:8443/api/v1/links")
         self.assertEqual(request.get_method(), "POST")
@@ -73,7 +80,7 @@ class LinkwardenTest(unittest.TestCase):
         ))
 
         send.side_effect = HTTPError(request.full_url, 401, "", {}, io.BytesIO())
-        self.assertEqual(linkwarden.save_link(url), "unauthorized")
+        self.assertEqual(linkwarden._save_link(url), "unauthorized")
 
     @patch("linkwarden.keyring")
     @patch("linkwarden.build_opener")
@@ -81,7 +88,7 @@ class LinkwardenTest(unittest.TestCase):
         keyring.return_value = subprocess.CompletedProcess(
             [], 0, '{"server":"http://example.org","token":"test-token"}', ""
         )
-        self.assertEqual(linkwarden.save_link("https://example.com"), "missing")
+        self.assertEqual(linkwarden._save_link("https://example.com"), "missing")
         build_opener.assert_not_called()
 
 

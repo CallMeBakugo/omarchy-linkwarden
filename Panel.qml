@@ -45,6 +45,7 @@ Panel {
       worker.input = urlField.text
     }
     worker.command = ["/usr/bin/python3", decodeURIComponent(helperPath), tokenMode ? "store" : "save"]
+    worker.saving = !tokenMode
     worker.running = true
     if (tokenMode) tokenField.clear()
   }
@@ -59,6 +60,7 @@ Panel {
   Process {
     id: worker
     property string input: ""
+    property bool saving: false
     stdinEnabled: true
     stdout: StdioCollector { id: output; waitForEnd: true }
     onStarted: {
@@ -68,7 +70,7 @@ Panel {
     onExited: function(exitCode) {
       input = ""
       const result = output.text.trim()
-      root.status = exitCode === 0 && root.resultKeys.includes(result) ? result : "failed"
+      root.status = exitCode === 0 && root.resultKeys.includes(result) ? result : (saving ? "unconfirmed" : "failed")
       if (root.status === "saved" || root.status === "destination") urlField.clear()
     }
   }

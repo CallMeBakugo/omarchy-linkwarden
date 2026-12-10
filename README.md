@@ -25,7 +25,7 @@ The server address and token are stored together in your desktop keyring. Repeat
 
 ## Save a link
 
-Left-click the icon, paste a full HTTP or HTTPS URL, and press **Enter** or click **Save link**. **Saved to Unorganized** confirms the server returned the new bookmark in that collection. A rejected or unconfirmed save leaves your URL in the field. The save has a 45-second deadline, including keyring lookup and the server response. If the widget cannot confirm the save, check Linkwarden before retrying to avoid duplicates.
+Left-click the icon, paste a full HTTP or HTTPS URL, and press **Enter** or click **Save link**. **Saved to Unorganized** confirms the server returned the new bookmark in that collection. A rejected or unconfirmed save leaves your URL in the field. A separate process enforces a 45-second deadline for the entire save, including keyring lookup, DNS resolution and the server response. If the widget cannot confirm the save, check Linkwarden before retrying to avoid duplicates.
 
 ## Troubleshooting
 

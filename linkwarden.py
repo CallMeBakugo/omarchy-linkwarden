@@ -1,6 +1,5 @@
 import json
 import re
-import signal
 import subprocess
 import sys
 from http.client import HTTPException
@@ -90,25 +89,22 @@ def valid_url(value):
 SAVE_DEADLINE = 45
 
 
-class SaveDeadlineExpired(Exception):
-    pass
-
-
 def save_link(url):
-    # The widget runs each save in its own Linux helper process. The timer
-    # covers the keyring, DNS, TLS, and all reads, including a trickling body.
-    def expired(*_):
-        raise SaveDeadlineExpired
-
-    previous = signal.signal(signal.SIGALRM, expired)
+    if not valid_url(url):
+        return "invalidUrl"
+    # GNU timeout supervises the entire process group outside Python. This
+    # includes secret-tool and native resolver calls that may never return to
+    # the interpreter. Only a confirmed worker reply can report success.
     try:
-        signal.setitimer(signal.ITIMER_REAL, SAVE_DEADLINE)
-        return _save_link(url)
-    except SaveDeadlineExpired:
+        result = subprocess.run(
+            ["/usr/bin/timeout", "--signal=KILL", f"{SAVE_DEADLINE}s",
+             sys.executable, "-I", __file__, "post-link"],
+            input=url + "\n", text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    except OSError:
         return "unconfirmed"
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
+    return result.stdout.strip() if result.returncode == 0 and result.stdout.strip() else "unconfirmed"
 
 
 def _save_link(url):
@@ -170,5 +166,7 @@ if __name__ == "__main__":
     value = sys.stdin.readline(8192).strip()
     if action == "store":
         print(store_connection(value))
+    elif action == "post-link":
+        print(_save_link(value))
     elif action == "save":
         print(save_link(value))
