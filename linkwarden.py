@@ -4,7 +4,7 @@ import subprocess
 import sys
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
@@ -77,6 +77,10 @@ def valid_url(value):
         parsed = urlsplit(value)
         port = parsed.port
     except ValueError:
+        return False
+    # OAuth parameters can follow either # or a fragment route such as #/callback?
+    params = parse_qsl(parsed.fragment.replace("?", "&"), keep_blank_values=True)
+    if any(name.lower() in ("access_token", "id_token") for name, _ in params):
         return False
     return (
         parsed.scheme in ("http", "https")

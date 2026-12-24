@@ -60,6 +60,20 @@ class LinkwardenTest(unittest.TestCase):
 
     @patch("linkwarden.keyring")
     @patch("linkwarden.build_opener")
+    def test_token_fragments_never_reach_post(self, build_opener, keyring):
+        for fragment in (
+            "access_token=secret",
+            "id_token=secret",
+            "state=abc&access%5Ftoken=secret",
+            "/callback?ID_TOKEN=secret",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertEqual(linkwarden._save_link("https://example.com/#" + fragment), "invalidUrl")
+        keyring.assert_not_called()
+        build_opener.assert_not_called()
+
+    @patch("linkwarden.keyring")
+    @patch("linkwarden.build_opener")
     def test_save_uses_configured_server_and_unorganized(self, build_opener, keyring):
         keyring.return_value = subprocess.CompletedProcess(
             [], 0, '{"server":"https://example.org:8443","token":"test-token"}', ""
@@ -68,7 +82,7 @@ class LinkwardenTest(unittest.TestCase):
         send.return_value = io.BytesIO(
             b'{"response":{"id":42,"collection":{"name":"Unorganized"}}}'
         )
-        url = "https://example.com/?x=1&y=2"
+        url = "https://example.com/?x=1&y=2#section-2"
         self.assertEqual(linkwarden._save_link(url), "saved")
         request = send.call_args.args[0]
         self.assertEqual(request.full_url, "https://example.org:8443/api/v1/links")
